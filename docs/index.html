@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditeur de Qualité des Données — Audit automatique et détection Loi 25</title>
+<meta name="description" content="Outil open source qui note la qualité d'un fichier (complétude, unicité, validité, cohérence, fraîcheur) et repère les renseignements personnels à protéger (Loi 25). Par Nimath Barbara Saroukou.">
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#010409; --card:#161b22; --card2:#1c2330; --line:#30363d;
+    --ink:#e6edf3; --soft:#8b949e; --green:#3fb950; --blue:#58a6ff; --gold:#d29922; --red:#f8817a;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.6}
+  a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:6px}
+  header.site{background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .nav{max-width:1080px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:12px}
+  .mark{width:36px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+        display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--green);font-weight:700}
+  .nav .path{font-family:var(--mono);font-size:.95rem;color:var(--ink)}
+  .nav .path span{color:var(--soft)}
+  .nav .sp{flex:1}
+  .nav a.btn{border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:8px;font-size:.88rem;background:var(--card)}
+  .nav a.btn:hover{border-color:var(--soft);text-decoration:none}
+  .hero{max-width:1080px;margin:0 auto;padding:46px 22px 6px;display:grid;grid-template-columns:1.05fr 1fr;gap:34px;align-items:center}
+  .hero .kicker{font-family:var(--mono);color:var(--green);font-size:.85rem}
+  .hero h1{font-size:2.35rem;line-height:1.15;margin:10px 0 12px;font-weight:800;letter-spacing:-.5px}
+  .hero h1 em{font-style:normal;color:var(--blue)}
+  .hero p{color:var(--soft);font-size:1.03rem;margin:0 0 18px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);background:var(--card);
+         border-radius:999px;padding:4px 12px;color:var(--soft)}
+  .badge b{color:var(--ink)}
+  .term{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .term .bar{display:flex;gap:8px;align-items:center;background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .term .title{margin-left:8px;font-family:var(--mono);font-size:.8rem;color:var(--soft)}
+  .term pre{margin:0;padding:16px 18px;font-family:var(--mono);font-size:.82rem;line-height:1.65;color:#c9d1d9;overflow-x:auto}
+  .term .p{color:var(--green)} .term .n{color:var(--gold)} .term .c{color:var(--soft)}
+  main{max-width:1080px;margin:0 auto;padding:26px 22px 8px}
+  section.blk{margin-bottom:30px}
+  h2.sec{font-family:var(--mono);font-size:1.02rem;color:var(--soft);font-weight:600;margin:0 0 14px}
+  h2.sec::before{content:"# ";color:var(--green)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 26px}
+  .step{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+  .step .n{font-family:var(--mono);background:rgba(63,185,80,.14);color:var(--green);border:1px solid rgba(63,185,80,.4);
+           border-radius:8px;padding:2px 10px;font-size:.9rem}
+  .step h3{margin:0;font-size:1.12rem}
+  .drop{border:1.5px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--soft);background:var(--bg);cursor:pointer}
+  .drop:hover{border-color:var(--blue)} .drop strong{color:var(--ink)}
+  .actions{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  button.go{background:var(--green);color:#06280f;border:none;padding:11px 26px;border-radius:8px;
+            font:inherit;font-weight:700;cursor:pointer}
+  button.go:hover{filter:brightness(1.1)}
+  button.ghost{background:var(--card2);border:1px solid var(--line);color:var(--ink);padding:10px 18px;border-radius:8px;font:inherit;cursor:pointer}
+  .scorewrap{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+  .bigscore{font-family:var(--mono);font-size:3.2rem;font-weight:800;color:var(--gold);line-height:1}
+  .bigscore small{font-size:1.1rem;color:var(--soft)}
+  .dims{flex:1;min-width:280px}
+  .dim{margin-bottom:10px}
+  .dim .row{display:flex;justify-content:space-between;font-size:.92rem}
+  .dim .row b{font-family:var(--mono)}
+  .bar2{height:8px;background:var(--card2);border-radius:99px;margin-top:4px;overflow:hidden}
+  .bar2 i{display:block;height:100%;background:var(--green);border-radius:99px;transition:width .7s ease}
+  .bar2 i.mid{background:var(--gold)} .bar2 i.low{background:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:.93rem}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--soft);font-family:var(--mono);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px}
+  td.num{font-family:var(--mono);text-align:right} th.num{text-align:right}
+  .risk{display:inline-block;padding:1px 10px;border-radius:999px;font-size:.78rem;font-family:var(--mono)}
+  .risk.eleve{background:rgba(248,81,73,.14);color:var(--red)}
+  .risk.moyen{background:rgba(210,153,34,.15);color:var(--gold)}
+  .risk.faible{background:rgba(63,185,80,.13);color:var(--green)}
+  .corr{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+  .corr:last-child{border-bottom:none}
+  .corr .cnt{font-family:var(--mono);color:var(--gold);font-weight:700;min-width:64px;text-align:right}
+  .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .feat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .feat .ic{font-size:1.25rem}
+  .feat h3{margin:8px 0 6px;font-size:1.02rem}
+  .feat p{margin:0;color:var(--soft);font-size:.93rem}
+  .pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .pstep{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .pstep .k{font-family:var(--mono);color:var(--green);font-size:.85rem}
+  .pstep h3{margin:6px 0 4px;font-size:.99rem}
+  .pstep p{margin:0;color:var(--soft);font-size:.9rem}
+  .gov{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 26px;color:var(--soft);font-size:.96rem}
+  .gov b{color:var(--ink)}
+  footer{max-width:1080px;margin:0 auto;padding:10px 22px 42px;color:var(--soft);font-size:.9rem;
+         display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+  .hidden{display:none}
+  .scrollx{overflow-x:auto}
+  @media (max-width:860px){ .hero{grid-template-columns:1fr} .feats,.pipe{grid-template-columns:1fr}
+    .gov{grid-template-columns:1fr} .hero h1{font-size:1.95rem} .nav .path span{display:none} }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="nav">
+    <div class="mark">&gt;_</div>
+    <div class="path">Barbaranimath <span>/</span> auditeur-qualite-donnees</div>
+    <div class="sp"></div>
+    <a class="btn" href="https://github.com/Barbaranimath/auditeur-qualite-donnees">★ GitHub</a>
+    <a class="btn" href="https://portfolio-ashy-nine-41.vercel.app/projects/auditeur-qualite-donnees">Portfolio</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="kicker">$ whoami — gouvernance &amp; qualité des données</div>
+    <h1>Auditeur de Qualité<br>des Données <em>v web</em></h1>
+    <p>Un outil open source qui <strong style="color:var(--ink)">note la qualité d'un fichier en quelques secondes</strong> —
+       complétude, unicité, validité, cohérence, fraîcheur — et <strong style="color:var(--ink)">repère les renseignements
+       personnels</strong> à protéger selon la Loi 25, avec une recommandation pour chacun.
+       Tout se calcule dans votre navigateur : le fichier ne quitte jamais votre poste.</p>
+    <div class="badges">
+      <span class="badge">langage <b>Python · JavaScript</b></span>
+      <span class="badge">dimensions <b>5 scores</b></span>
+      <span class="badge">tests <b>151 automatisés</b></span>
+      <span class="badge">conformité <b>Loi 25</b></span>
+      <span class="badge">statut <b style="color:var(--green)">● en ligne</b></span>
+    </div>
+  </div>
+  <div class="term">
+    <div class="bar"><span class="dot" style="background:#f85149"></span><span class="dot" style="background:#d29922"></span><span class="dot" style="background:#3fb950"></span><span class="title">bash — auditeur-qualite-donnees (version Python)</span></div>
+    <pre><span class="p">$</span> python scripts/generate_demo_data.py \
+    --rows 5000 --seed 42
+<span class="p">✓</span> data/demo_clients.csv : <span class="n">5 000</span> lignes fictives
+
+<span class="p">$</span> pytest -q
+<span class="n">151 passed</span> <span class="c">in 4.32s</span>
+
+<span class="c"># jeu de démo validé : 150 doublons,</span>
+<span class="c"># 400 courriels manquants, 250 téléphones</span>
+<span class="c"># invalides, 1 500 dates à uniformiser,</span>
+<span class="c"># 8 colonnes sensibles sur 8 retrouvées</span></pre>
+  </div>
+</section>
+
+<main>
+  <section class="blk">
+    <h2 class="sec">demo-live</h2>
+    <div class="card">
+      <div class="step"><span class="n">option A</span><h3>Le jeu de démo officiel — 5 000 clients fictifs, erreurs injectées</h3></div>
+      <p style="color:var(--soft);margin:0 0 6px">Le même jeu de validation que la version Python : 150 doublons, 400 courriels manquants,
+         250 téléphones invalides, 1 500 dates dans un format différent et 8 colonnes de renseignements personnels.
+         L'audit ci-dessous doit tout retrouver, au chiffre près.</p>
+      <div class="actions" style="margin-top:10px">
+        <button class="go" id="demoBtn">▶ Auditer les données de démo</button>
+      </div>
+      <div class="step" style="margin-top:26px"><span class="n">option B</span><h3>Votre fichier CSV</h3></div>
+      <div class="drop" id="drop"><strong>Cliquez ou glissez votre fichier .csv ici</strong><br>
+        Séparateur virgule ou point-virgule, première ligne = en-têtes. Traité localement, jamais envoyé ni conservé.
+        <input type="file" id="fileInput" accept=".csv" class="hidden">
+      </div>
+      <p id="note" style="color:var(--soft);font-size:.9rem;margin:12px 0 0"></p>
+    </div>
+  </section>
+
+  <div id="results"></div>
+
+  <section class="blk">
+    <h2 class="sec">fonctionnalités</h2>
+    <div class="feats">
+      <div class="feat"><div class="ic">📊</div><h3>5 dimensions notées</h3>
+        <p>Complétude, unicité, validité, cohérence et fraîcheur, chacune de 0 à 100, plus un score global qui est leur moyenne.</p></div>
+      <div class="feat"><div class="ic">🔑</div><h3>Clé détectée automatiquement</h3>
+        <p>La colonne clé des doublons est repérée par son nom et son taux de valeurs distinctes — sinon, les lignes entières sont comparées.</p></div>
+      <div class="feat"><div class="ic">🕵️</div><h3>Détection Loi 25</h3>
+        <p>Courriels, téléphones, NAS, dates de naissance, adresses : chaque colonne sensible reçoit un niveau de risque et une recommandation.</p></div>
+      <div class="feat"><div class="ic">🎭</div><h3>Valeurs toujours masquées</h3>
+        <p>Les renseignements personnels ne sont jamais affichés en clair — le NAS moins que tout autre. Aperçu masqué seulement.</p></div>
+      <div class="feat"><div class="ic">🧾</div><h3>Corrections priorisées</h3>
+        <p>La liste des points à corriger est classée par nombre d'enregistrements touchés, prête à devenir des tickets de travail.</p></div>
+      <div class="feat"><div class="ic">🔒</div><h3>100 % local</h3>
+        <p>Comme la version Python, rien n'est conservé : l'audit tourne dans le navigateur et le fichier ne quitte pas votre poste.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2 class="sec">comment-ça-marche</h2>
+    <div class="pipe">
+      <div class="pstep"><div class="k">01 · profilage</div><h3>Détecter les types</h3><p>Chaque colonne est classée : courriel, téléphone, code postal, date, NAS, texte…</p></div>
+      <div class="pstep"><div class="k">02 · dimensions</div><h3>Noter</h3><p>Les 5 dimensions sont calculées colonne par colonne, puis moyennées.</p></div>
+      <div class="pstep"><div class="k">03 · sensibles</div><h3>Repérer</h3><p>Les renseignements personnels sont détectés par le nom des colonnes et le format des valeurs.</p></div>
+      <div class="pstep"><div class="k">04 · rapport</div><h3>Recommander</h3><p>Corrections priorisées et recommandation par colonne sensible : masquer, pseudonymiser, supprimer.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2 class="sec">gouvernance</h2>
+    <div class="card">
+      <div class="gov">
+        <div><b>Aucune conservation</b> — le fichier audité reste dans le navigateur, rien n'est envoyé à un serveur.</div>
+        <div><b>Masquage systématique</b> — aucune valeur sensible en clair, le NAS jamais.</div>
+        <div><b>Règles écrites avant le code</b> — spécification versionnée (SPEC.md) dans le dépôt GitHub.</div>
+        <div><b>Validation chiffrée</b> — erreurs injectées connues, retrouvées au chiffre près ; 151 tests automatisés côté Python.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>© 2026 Nimath Barbara Saroukou — conçu, codé et déployé par elle-même.</div>
+  <div><a href="https://github.com/Barbaranimath/auditeur-qualite-donnees">Code source</a> · <a href="https://portfolio-ashy-nine-41.vercel.app">Portfolio</a> · <a href="https://auditeur-qualite-donnees-bs.streamlit.app">Version Streamlit</a></div>
+</footer>
+
+<script>
+"use strict";
+/* ---------- Moteur d'audit (portage JavaScript de la logique Python dq/) ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const POSTAL_RE=/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/;
+const NAS_RE=/^\d{3}[ -]?\d{3}[ -]?\d{3}$/;
+function isPhone(v){const d=v.replace(/\D/g,"");return d.length===10||(d.length===11&&d[0]==="1");}
+function parseDate(v){
+  let m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(m){const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));return (d.getUTCFullYear()===+m[1]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3])?{date:d,fmt:"AAAA-MM-JJ"}:null;}
+  m=v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(m){const d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));if(d.getUTCFullYear()===+m[3]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[1])return{date:d,fmt:"JJ/MM/AAAA"};
+        const d2=new Date(Date.UTC(+m[3],+m[1]-1,+m[2]));if(d2.getUTCFullYear()===+m[3]&&d2.getUTCMonth()===+m[1]-1&&d2.getUTCDate()===+m[2])return{date:d2,fmt:"MM/JJ/AAAA"};return null;}
+  return null;
+}
+function detectType(name, vals){
+  const n=name.toLowerCase();
+  const sample=vals.filter(v=>v!=="").slice(0,400);
+  const share=re=>sample.length?sample.filter(v=>re.test(v)).length/sample.length:0;
+  if(/nas|social/.test(n)||share(NAS_RE)>=0.7)return"nas";
+  if(/courriel|email|mail/.test(n)||share(EMAIL_RE)>=0.7)return"courriel";
+  if(/tel|phone/.test(n)||(sample.length&&sample.filter(isPhone).length/sample.length>=0.7))return"téléphone";
+  if(/postal/.test(n)||share(POSTAL_RE)>=0.7)return"code postal";
+  if(sample.length&&sample.filter(v=>parseDate(v)).length/sample.length>=0.7)return"date";
+  if(sample.length&&sample.every(v=>/^-?\d+([.,]\d+)?$/.test(v)))return"nombre";
+  return"texte";
+}
+function completeness(vals){if(!vals.length)return 100;const f=vals.filter(v=>v.trim()!=="").length;return Math.round(f/vals.length*1000)/10;}
+function findKey(headers, cols, types){
+  const KEY=/id|identifiant|code|matricule|numero|num|no/;
+  let best=null;
+  headers.forEach((h,i)=>{
+    if(!KEY.test(h.toLowerCase()))return;
+    if(["courriel","téléphone","code postal","date","nas"].includes(types[i]))return;
+    const vals=cols[i].filter(v=>v!=="");
+    if(!vals.length)return;
+    const distinct=new Set(vals).size/vals.length;
+    if(distinct>=0.9&&(!best||distinct>best.d))best={i,d:distinct,name:h};
+  });
+  return best;
+}
+function audit(headers, rows, refDate){
+  const n=rows.length;
+  const cols=headers.map((_,i)=>rows.map(r=>r[i]??""));
+  const types=headers.map((h,i)=>detectType(h,cols[i]));
+  /* Complétude */
+  const compCols=cols.map(completeness);
+  const compDim=Math.round(compCols.reduce((a,b)=>a+b,0)/headers.length*10)/10;
+  /* Unicité */
+  const key=findKey(headers,cols,types);
+  let dupCount=0, dupLabel="";
+  if(key){const seen=new Set();cols[key.i].forEach(v=>{if(v==="")return;if(seen.has(v))dupCount++;else seen.add(v);});dupLabel="sur la clé « "+key.name+" »";}
+  else{const seen=new Set();rows.forEach(r=>{const s=r.join("");if(seen.has(s))dupCount++;else seen.add(s);});dupLabel="sur les lignes entières";}
+  const uniqueness=Math.round((n-dupCount)/n*1000)/10;
+  /* Validité */
+  const valCols=[];
+  cols.forEach((vals,i)=>{
+    const t=types[i];if(!["courriel","téléphone","code postal","date","nas"].includes(t))return;
+    const ne=vals.filter(v=>v!=="");
+    if(!ne.length)return;
+    const ok=ne.filter(v=>t==="courriel"?EMAIL_RE.test(v):t==="téléphone"?isPhone(v):t==="code postal"?POSTAL_RE.test(v):t==="nas"?NAS_RE.test(v):!!parseDate(v)).length;
+    valCols.push({i,t,score:Math.round(ok/ne.length*1000)/10,bad:ne.length-ok});
+  });
+  const validity=valCols.length?Math.round(valCols.reduce((a,c)=>a+c.score,0)/valCols.length*10)/10:null;
+  /* Cohérence (formats de dates) */
+  const cohCols=[];
+  cols.forEach((vals,i)=>{
+    if(types[i]!=="date")return;
+    const fmts={};let tot=0;
+    vals.forEach(v=>{const p=parseDate(v);if(p){fmts[p.fmt]=(fmts[p.fmt]||0)+1;tot++;}});
+    if(!tot)return;
+    const top=Object.entries(fmts).sort((a,b)=>b[1]-a[1])[0];
+    cohCols.push({i,majority:top[0],minority:tot-top[1],score:Math.round(top[1]/tot*1000)/10});
+  });
+  const coherence=cohCols.length?Math.round(cohCols.reduce((a,c)=>a+c.score,0)/cohCols.length*10)/10:null;
+  /* Fraîcheur */
+  let freshness=null, freshInfo="";
+  const dateIdx=types.indexOf("date");
+  if(dateIdx>=0){
+    let latest=null;
+    cols.forEach((vals,i)=>{if(types[i]!=="date")return;vals.forEach(v=>{const p=parseDate(v);if(p&&p.date<=refDate&&(!latest||p.date>latest))latest=p.date;});});
+    if(latest){const age=Math.floor((refDate-latest)/86400000);
+      freshness=age<=30?100:age>=365?0:Math.round((100-(age-30)/(365-30)*100)*10)/10;
+      freshInfo="date la plus récente : "+latest.toISOString().slice(0,10)+" ("+age+" jour"+(age>1?"s":"")+")";}
+  }
+  const dims=[["Complétude",compDim],["Unicité",uniqueness],["Validité",validity],["Cohérence",coherence],["Fraîcheur",freshness]].filter(d=>d[1]!==null);
+  const global=Math.round(dims.reduce((a,d)=>a+d[1],0)/dims.length*10)/10;
+  /* Corrections */
+  const corr=[];
+  cohCols.forEach(c=>{if(c.minority>0)corr.push({count:c.minority,text:"dates au format minoritaire dans « "+headers[c.i]+" » (majoritaire : "+c.majority+") — uniformiser le format"});});
+  cols.forEach((vals,i)=>{const miss=vals.filter(v=>v==="").length;if(miss>0)corr.push({count:miss,text:"valeurs manquantes dans « "+headers[i]+" »"});});
+  valCols.forEach(c=>{if(c.bad>0)corr.push({count:c.bad,text:"valeurs invalides ("+c.t+") dans « "+headers[c.i]+" »"});});
+  if(dupCount>0)corr.push({count:dupCount,text:"doublons "+dupLabel+" — dédupliquer"});
+  corr.sort((a,b)=>b.count-a.count);
+  /* Renseignements personnels */
+  const PII_NAME=[
+    {re:/nas|social/,type:"NAS",risk:"élevé",reco:"Supprimer ou pseudonymiser — ne jamais afficher en clair"},
+    {re:/naissance|dob/,type:"Date de naissance",risk:"élevé",reco:"Pseudonymiser (année seule) si l'âge exact n'est pas requis"},
+    {re:/courriel|email|mail/,type:"Courriel",risk:"élevé",reco:"Masquer à l'écran, accès restreint"},
+    {re:/tel|phone/,type:"Téléphone",risk:"élevé",reco:"Masquer à l'écran, accès restreint"},
+    {re:/adresse|address/,type:"Adresse",risk:"élevé",reco:"Masquer ou tronquer (code postal seul pour l'analyse)"},
+    {re:/postal/,type:"Code postal",risk:"moyen",reco:"Conserver 3 premiers caractères pour l'analyse géographique"},
+    {re:/prenom|prénom/,type:"Prénom",risk:"moyen",reco:"Pseudonymiser dans les jeux d'analyse"},
+    {re:/nom|name/,type:"Nom",risk:"moyen",reco:"Pseudonymiser dans les jeux d'analyse"}];
+  const pii=[];
+  headers.forEach((h,i)=>{
+    const nl=h.toLowerCase();let hit=PII_NAME.find(p=>p.re.test(nl));
+    if(!hit&&types[i]==="courriel")hit={type:"Courriel",risk:"élevé",reco:"Masquer à l'écran, accès restreint"};
+    if(!hit&&types[i]==="téléphone")hit={type:"Téléphone",risk:"élevé",reco:"Masquer à l'écran, accès restreint"};
+    if(!hit&&types[i]==="nas")hit={type:"NAS",risk:"élevé",reco:"Supprimer ou pseudonymiser — ne jamais afficher en clair"};
+    if(!hit&&types[i]==="code postal")hit={type:"Code postal",risk:"moyen",reco:"Conserver 3 premiers caractères pour l'analyse géographique"};
+    if(hit)pii.push({col:h,type:hit.type,risk:hit.risk,reco:hit.reco,idx:i});
+  });
+  return{rows:n,cols:headers.length,types,key:key?key.name:null,dims,global,corr,pii,freshInfo,
+         valCols:valCols.map(c=>({col:headers[c.i],bad:c.bad,t:c.t}))};
+}
+function maskValue(type, colName, v){
+  if(v==="")return"—";
+  const nl=colName.toLowerCase();
+  if(type==="nas"||/nas/.test(nl))return"••• ••• •••";
+  if(type==="courriel"){const[a,b]=v.split("@");return(a?a[0]:"")+"***@"+(b||"");}
+  if(type==="téléphone"){const d=v.replace(/\D/g,"");return"***-***-"+d.slice(-4);}
+  if(type==="code postal")return v.slice(0,3)+" •••";
+  if(/naissance/.test(nl))return v.slice(0,4)+"-••-••";
+  if(/adresse/.test(nl))return v.split(" ").slice(0,1).join(" ")+" •••";
+  if(/nom|prenom|prénom|name/.test(nl))return v[0]+"***";
+  return v;
+}
+/* ---------- Jeu de démo : 5 000 clients fictifs, erreurs injectées connues ---------- */
+const PRENOMS=["Marie","Jean","Sophie","Luc","Emma","Liam","Olivia","Noah","Léa","Nathan","Chloé","Élise","Hugo","Manon","Karim","Aïcha","Fatou","Moussa","Awa","Sékou"];
+const NOMS=["Tremblay","Gagnon","Roy","Côté","Bouchard","Gauthier","Morin","Lachance","Fortin","Ouellet","Diallo","Ndiaye","Traoré","Coulibaly","Barry","Sow","Ba","Pelletier","Belanger","Bergeron"];
+const VILLES=["Trois-Rivières","Montréal","Québec","Laval","Gatineau","Sherbrooke","Longueuil","Drummondville"];
+const RUES=["des Forges","Saint-Maurice","Notre-Dame","des Pins","Laurier","Cartier","du Fleuve","Sainte-Anne"];
+function generateDemo(){
+  const rnd=mulberry32(42);
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const pad=(x,l)=>String(x).padStart(l,"0");
+  const headers=["id_client","nom","prenom","courriel","telephone","adresse","ville","code_postal","date_naissance","nas","date_inscription","statut"];
+  const rows=[];
+  for(let i=1;i<=5000;i++){
+    const prenom=pick(PRENOMS),nom=pick(NOMS);
+    const courriel=(prenom+"."+nom).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z.]/g,"")+"@exemple.ca";
+    const tel="514-"+pad(200+Math.floor(rnd()*800),3)+"-"+pad(Math.floor(rnd()*10000),4);
+    const adresse=(1+Math.floor(rnd()*999))+" rue "+pick(RUES);
+    const cp="G"+Math.floor(rnd()*9)+"X "+Math.floor(rnd()*9)+"A"+Math.floor(rnd()*9);
+    const an=1955+Math.floor(rnd()*55),mo=1+Math.floor(rnd()*12),jo=1+Math.floor(rnd()*28);
+    const naissance=an+"-"+pad(mo,2)+"-"+pad(jo,2);
+    const nas=pad(100+Math.floor(rnd()*900),3)+" "+pad(100+Math.floor(rnd()*900),3)+" "+pad(100+Math.floor(rnd()*900),3);
+    const ins=new Date(Date.UTC(2026,8,20)+Math.floor(rnd()*30)*86400000);
+    const inscription=ins.toISOString().slice(0,10);
+    rows.push([String(10000+i),nom,prenom,courriel,tel,adresse,pick(VILLES),cp,naissance,nas,inscription,rnd()<0.85?"Actif":"Inactif"]);
+  }
+  rows[0][10]="2026-10-20";
+  const cleanIdx=rows.map((_,i)=>i);
+  /* 1 500 dates de naissance au format MM/JJ/AAAA */
+  const dateIdx=cleanIdx.slice(0,1500);
+  dateIdx.forEach(i=>{const[a,b,c]=rows[i][8].split("-");rows[i][8]=b+"/"+c+"/"+a;});
+  /* 400 courriels manquants */
+  cleanIdx.slice(1500,1900).forEach(i=>{rows[i][3]="";});
+  /* 250 téléphones invalides */
+  cleanIdx.slice(1900,2150).forEach(i=>{rows[i][4]="123-45";});
+  /* 150 doublons : copies de lignes propres, à la place de lignes propres */
+  const src=cleanIdx.slice(2150,2300), dst=cleanIdx.slice(2300,2450);
+  dst.forEach((d,j)=>{rows[d]=[...rows[src[j]]];});
+  return{headers,rows};
+}
+function parseCSV(text){
+  const firstLine=text.split(/\r?\n/)[0];
+  const delim=(firstLine.match(/;/g)||[]).length>(firstLine.match(/,/g)||[]).length?";":",";
+  const out=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+    else if(ch==='"')q=true;
+    else if(ch===delim){row.push(cur);cur="";}
+    else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cur);cur="";if(row.length>1||row[0]!=="")out.push(row);row=[];}
+    else cur+=ch;}
+  row.push(cur);if(row.length>1||row[0]!=="")out.push(row);
+  const headers=out[0].map(h=>h.trim());
+  const rows=out.slice(1).map(r=>headers.map((_,i)=>(r[i]??"").trim()));
+  return{headers,rows};
+}
+/* ---------- Interface ---------- */
+if(typeof document!=="undefined"){
+  const $=id=>document.getElementById(id);
+  const fmtN=x=>x.toLocaleString("fr-CA");
+  function render(data, refDate, sourceLabel){
+    const rep=audit(data.headers, data.rows, refDate);
+    const dimBar=(name,val)=>{const cls=val>=90?"":val>=75?"mid":"low";
+      return '<div class="dim"><div class="row"><span>'+name+'</span><b>'+String(val).replace(".",",")+' / 100</b></div><div class="bar2"><i class="'+cls+'" style="width:'+val+'%"></i></div></div>';};
+    let h='<section class="blk"><h2 class="sec">résultat-de-l-audit</h2><div class="card">';
+    h+='<p style="color:var(--soft);margin-top:0">'+sourceLabel+' — <b style="color:var(--ink)">'+fmtN(rep.rows)+' lignes</b> × '+rep.cols+' colonnes · clé des doublons : <code>'+(rep.key||"lignes entières")+'</code>'+(rep.freshInfo?' · '+rep.freshInfo:'')+'</p>';
+    h+='<div class="scorewrap"><div><div class="bigscore">'+String(rep.global).replace(".",",")+'<small> / 100</small></div><div style="color:var(--soft)">score global (moyenne des dimensions)</div></div><div class="dims">';
+    rep.dims.forEach(d=>{h+=dimBar(d[0],d[1]);});
+    h+='</div></div></div></section>';
+    h+='<section class="blk"><h2 class="sec">points-à-corriger</h2><div class="card">';
+    if(rep.corr.length){rep.corr.forEach(c=>{h+='<div class="corr"><div class="cnt">'+fmtN(c.count)+'</div><div>'+c.text+'</div></div>';});}
+    else h+='<p style="color:var(--soft);margin:0">Aucun problème détecté. Beau fichier !</p>';
+    h+='</div></section>';
+    h+='<section class="blk"><h2 class="sec">renseignements-personnels-loi-25</h2><div class="card">';
+    if(rep.pii.length){
+      h+='<div class="scrollx"><table><tr><th>Colonne</th><th>Type détecté</th><th>Risque</th><th>Recommandation</th></tr>';
+      rep.pii.forEach(p=>{h+='<tr><td><code>'+p.col+'</code></td><td>'+p.type+'</td><td><span class="risk '+p.risk+'">'+p.risk+'</span></td><td>'+p.reco+'</td></tr>';});
+      h+='</table></div><p style="color:var(--soft);font-size:.9rem">'+rep.pii.length+' colonne(s) sensible(s) détectée(s). Aperçu des 5 premières lignes, valeurs masquées :</p>';
+      h+='<div class="scrollx"><table><tr>'+data.headers.map(x=>'<th>'+x+'</th>').join("")+'</tr>';
+      data.rows.slice(0,5).forEach(r=>{h+='<tr>'+r.map((v,i)=>'<td>'+maskValue(rep.types[i], data.headers[i], v)+'</td>').join("")+'</tr>';});
+      h+='</table></div>';
+    } else h+='<p style="color:var(--soft);margin:0">Aucune colonne sensible détectée.</p>';
+    h+='</div></section>';
+    $("results").innerHTML=h;
+    $("results").scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  $("demoBtn").addEventListener("click",()=>{
+    $("note").textContent="Génération du jeu de démo et audit en cours…";
+    setTimeout(()=>{render(generateDemo(), new Date(Date.UTC(2026,9,20)), "Données de démo (fictives, erreurs injectées connues)");$("note").textContent="";},30);
+  });
+  const drop=$("drop"),fi=$("fileInput");
+  drop.addEventListener("click",()=>fi.click());
+  const handle=f=>{if(!f)return;f.text().then(t=>{try{const d=parseCSV(t);render(d,new Date(),"Votre fichier « "+f.name+" »");}catch(e){$("note").textContent="Impossible de lire ce fichier : "+e.message;}});};
+  fi.addEventListener("change",()=>handle(fi.files[0]));
+  drop.addEventListener("dragover",e=>{e.preventDefault();});
+  drop.addEventListener("drop",e=>{e.preventDefault();handle(e.dataTransfer.files[0]);});
+}
+if(typeof module!=="undefined")module.exports={generateDemo,audit,parseCSV};
+</script>
+</body>
+</html>
